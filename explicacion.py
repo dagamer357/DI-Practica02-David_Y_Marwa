@@ -1,4 +1,3 @@
-
 import streamlit as st
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
@@ -13,7 +12,7 @@ def mostrar_explicacion(modelo, documento, ficha, nivel):
         Explica la notificación administrativa con palabras sencillas.
 
         Adapta la explicación al nivel seleccionado:
-        - Breve: solo la información importante.
+        - Sencillo: solo la información importante.
         - Normal: información, opciones y plazos.
         - Detallado: explica todas las partes del documento.
 
@@ -32,25 +31,26 @@ def mostrar_explicacion(modelo, documento, ficha, nivel):
 
     cadena = prompt | modelo | StrOutputParser()
 
-    # Generar solamente cuando cambia el nivel
-    if ("explicacion" not in st.session_state
-            or st.session_state.get("nivel_anterior") != nivel):
-
+    if (
+        not st.session_state.get("explicacion")
+        or st.session_state.get("nivel_explicacion_generada") != nivel
+    ):
         try:
-            respuesta = st.write_stream(
-                cadena.stream({
-                    "documento": documento,
-                    "ficha": ficha.model_dump_json(),
-                    "nivel": nivel
-                })
-            )
+            with st.spinner("Generando explicación..."):
+                respuesta = st.write_stream(
+                    cadena.stream({
+                        "documento": documento,
+                        "ficha": ficha.model_dump_json(),
+                        "nivel": nivel
+                    })
+                )
 
             st.session_state.explicacion = respuesta
-            st.session_state.nivel_anterior = nivel
+            st.session_state.nivel_explicacion_generada = nivel
 
-        except Exception:
+        except Exception as e:
             st.error("Error al generar la explicación.")
-            st.info("Comprueba la configuración de la API.")
+            st.info(f"Detalle del error: {e}")
 
     else:
         st.markdown(st.session_state.explicacion)

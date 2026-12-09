@@ -1,0 +1,4 @@
+langchain==0.3.*
+langchain-openai
+langchain-google-genai
+streamlit

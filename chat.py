@@ -1,5 +1,5 @@
-
 import streamlit as st
+
 from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
 from langchain_core.messages import HumanMessage, AIMessage
 from langchain_core.output_parsers import StrOutputParser
@@ -9,11 +9,10 @@ def mostrar_chat(modelo, documento, ficha):
 
     st.subheader("Preguntas sobre la notificación")
 
-    # Inicializar el historial del chat
-    if "historial" not in st.session_state:
-        st.session_state.historial = []
+    # Inicializar el historial
+    if "mensajes" not in st.session_state:
+        st.session_state.mensajes = []
 
-    # Plantilla de instrucciones
     prompt = ChatPromptTemplate.from_messages([
         ("system", """
         Eres un asistente que ayuda a entender
@@ -30,14 +29,16 @@ def mostrar_chat(modelo, documento, ficha):
         Documento: {documento}
         Ficha: {ficha}
         """),
-        MessagesPlaceholder(variable_name="historial"),
+
+        MessagesPlaceholder(variable_name="mensajes"),
+
         ("human", "{pregunta}")
     ])
 
     cadena = prompt | modelo | StrOutputParser()
 
-    # Mostrar el historial de la conversación
-    for mensaje in st.session_state.historial:
+    # Mostrar conversaciones anteriores
+    for mensaje in st.session_state.mensajes:
 
         if isinstance(mensaje, HumanMessage):
             rol = "user"
@@ -47,7 +48,7 @@ def mostrar_chat(modelo, documento, ficha):
         with st.chat_message(rol):
             st.markdown(mensaje.content)
 
-    # Cuadro para introducir preguntas
+    # Campo para escribir preguntas
     pregunta = st.chat_input(
         "Escribe tu pregunta sobre la notificación..."
     )
@@ -59,24 +60,25 @@ def mostrar_chat(modelo, documento, ficha):
 
         try:
             with st.chat_message("assistant"):
+
                 respuesta = st.write_stream(
                     cadena.stream({
                         "documento": documento,
                         "ficha": ficha.model_dump_json(),
-                        "historial": st.session_state.historial,
+                        "mensajes": st.session_state.mensajes,
                         "pregunta": pregunta
                     })
                 )
 
-            # Guardar la pregunta y la respuesta
-            st.session_state.historial.append(
+            # Guardar conversación
+            st.session_state.mensajes.append(
                 HumanMessage(content=pregunta)
             )
 
-            st.session_state.historial.append(
+            st.session_state.mensajes.append(
                 AIMessage(content=respuesta)
             )
 
-        except Exception:
+        except Exception as e:
             st.error("Error al responder a la pregunta.")
-            st.info("Comprueba la configuración de la API.")
+            st.info(f"Detalle del error: {e}")
